@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Auth & Role Guard -->
+    <script>(function(){const e=localStorage.getItem('loginExpiry');if(!e||Date.now()>=parseInt(e)){localStorage.removeItem('loginExpiry');localStorage.removeItem('user_phone');localStorage.removeItem('user_role');window.location.replace('index.html');return;}if(localStorage.getItem('user_role')==='worker'){window.location.replace('worker_dashboard.html');}})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Pricing - Multi-Function System</title>
@@ -257,7 +259,9 @@
         document.addEventListener('DOMContentLoaded', loadPrices);
         
         confirmBroilerBtn.addEventListener('click', async () => {
+            if (confirmBroilerBtn.disabled) return;
              if (confirm('Are you sure you want to save the Broiler Prices?')) {
+                confirmBroilerBtn.disabled = true;
                 try {
                     await pricingDocRef.set({
                         broiler_wholesale: parseFloat(wholesaleInput.value),
@@ -267,30 +271,38 @@
                     showNotification('Broiler prices have been saved successfully!', 'success');
                 } catch (error) {
                     showNotification('An error occurred while saving broiler prices.', 'error');
+                } finally {
+                    confirmBroilerBtn.disabled = false;
                 }
             }
         });
 
         addPartBtn.addEventListener('click', async () => {
+            if (addPartBtn.disabled) return;
             const partName = newPartNameInput.value.trim();
             if (!partName) return;
-            try {
+            addPartBtn.disabled = true;
+                try {
                 await pricingDocRef.set({ parts: { [partName]: 0 } }, { merge: true });
                 showNotification(`Part "${partName}" added.`, 'success');
                 newPartNameInput.value = '';
                 loadPrices();
             } catch (error) {
                 showNotification('Error adding part.', 'error');
-            }
+            } finally {
+                    addPartBtn.disabled = false;
+                }
         });
 
         delPartBtn.addEventListener('click', async () => {
+            if (delPartBtn.disabled) return;
             const partName = newPartNameInput.value.trim();
             if (!partName) {
                 showNotification('Please enter a part name to delete.', 'error');
                 return;
             }
             if (confirm(`Are you sure you want to permanently delete the part "${partName}"?`)) {
+                delPartBtn.disabled = true;
                 try {
                     await pricingDocRef.update({
                         [`parts.${partName}`]: firebase.firestore.FieldValue.delete()
@@ -300,6 +312,8 @@
                     loadPrices();
                 } catch (error) {
                     showNotification('Error deleting part. It may not exist.', 'error');
+                } finally {
+                    delPartBtn.disabled = false;
                 }
             }
         });
@@ -328,7 +342,9 @@
         });
 
         confirmAllBtn.addEventListener('click', async () => {
+            if (confirmAllBtn.disabled) return;
             if (confirm('Are you sure you want to save ALL prices on this page?')) {
+                confirmAllBtn.disabled = true;
                 try {
                     const broiler_wholesale = parseFloat(wholesaleInput.value);
                     const broiler_msrp = parseFloat(msrpInput.value);
@@ -346,6 +362,8 @@
                     showNotification('All prices have been saved successfully!', 'success');
                 } catch (error) {
                     showNotification('An error occurred while saving all prices.', 'error');
+                } finally {
+                    confirmAllBtn.disabled = false;
                 }
             }
         });

@@ -557,15 +557,15 @@
                     console.warn("Could not load customer list.", customersResult.reason);
                 }
 
-                // Initialize date filter to today
+                // Initialize date filter to today (local timezone)
                 const today = new Date();
-                const todayStr = today.toISOString().split('T')[0];
-                document.getElementById('date-filter').value = todayStr;
-                
-                // Set Header Date
                 const day = String(today.getDate()).padStart(2, '0');
                 const month = String(today.getMonth() + 1).padStart(2, '0');
                 const year = today.getFullYear();
+                const todayStr = `${year}-${month}-${day}`;
+                document.getElementById('date-filter').value = todayStr;
+                
+                // Set Header Date
                 document.getElementById('header-today-date').textContent = `${day}/${month}/${year}`;
 
                 setupOrderListener(todayStr);
@@ -945,13 +945,17 @@
 
             try {
                 const orderRef = db.collection('orders').doc(currentEditItemOrder.orderId);
-                const docSnap = await orderRef.get();
-                if(docSnap.exists) {
-                    const data = docSnap.data();
-                    const broilers = data.broilers;
+                let updated = false;
+                await db.runTransaction(async (tx) => {
+                    const docSnap = await tx.get(orderRef);
+                    if (!docSnap.exists) return;
+                    const broilers = docSnap.data().broilers || [];
+                    if (!broilers[currentEditItemOrder.broilerIndex]) return;
                     broilers[currentEditItemOrder.broilerIndex].remark = newRemark;
-                    
-                    await orderRef.update({ broilers: broilers });
+                    tx.update(orderRef, { broilers: broilers });
+                    updated = true;
+                });
+                if (updated) {
                     showNotification("Item remark updated.", "success");
                     document.getElementById('edit-item-modal').classList.add('hidden');
                 }
@@ -1022,9 +1026,19 @@
         });
 
         document.getElementById('assign-no-btn').addEventListener('click', async () => {
-            await processDeduction(deductedItem, deductedQty, deductedWeight);
-            assignChoiceModal.classList.add('hidden');
-            showNotification(`Deducted ${deductedQty} units. Returned to stock.`, 'success');
+            const btn = document.getElementById('assign-no-btn');
+            if (btn.disabled) return;
+            btn.disabled = true;
+            try {
+                await processDeduction(deductedItem, deductedQty, deductedWeight);
+                assignChoiceModal.classList.add('hidden');
+                showNotification(`Deducted ${deductedQty} units. Returned to stock.`, 'success');
+            } catch (e) {
+                console.error(e);
+                alert("Deduction failed. Please try again.");
+            } finally {
+                btn.disabled = false;
+            }
         });
 
         document.getElementById('assign-yes-btn').addEventListener('click', () => {
@@ -1081,15 +1095,17 @@
 
         async function processDeduction(item, qty, weight) {
             const orderRef = db.collection('orders').doc(item.orderId);
-            const doc = await orderRef.get();
-            if(doc.exists) {
-                const broilers = doc.data().broilers;
+            await db.runTransaction(async (tx) => {
+                const doc = await tx.get(orderRef);
+                if (!doc.exists) return;
+                const broilers = doc.data().broilers || [];
                 const b = broilers[item.broilerIndex];
+                if (!b) return;
                 
-                b.dispatchedQty = Math.max(0, parseInt(b.dispatchedQty) - qty);
-                b.totalWeight = Math.max(0, parseFloat(b.totalWeight) - weight);
+                b.dispatchedQty = Math.max(0, (parseInt(b.dispatchedQty) || 0) - qty);
+                b.totalWeight = Math.max(0, (parseFloat(b.totalWeight) || 0) - weight);
                 
-                if(!b.history) b.history = [];
+                if (!b.history) b.history = [];
                 b.history.push({
                     qty: -qty,
                     net: -weight,
@@ -1097,8 +1113,8 @@
                     timestamp: new Date().toISOString()
                 });
 
-                await orderRef.update({ broilers: broilers });
-            }
+                tx.update(orderRef, { broilers: broilers });
+            });
         }
 
         // --- NEW STAFF VERIFICATION (DELETE) ---
@@ -1160,15 +1176,17 @@
         async function performDelete(item) {
             try {
                 const orderRef = db.collection('orders').doc(item.orderId);
-                const doc = await orderRef.get();
-                if (!doc.exists) return;
-                const data = doc.data();
-                const updatedBroilers = data.broilers.filter((_, i) => i !== item.broilerIndex);
-                if (updatedBroilers.length === 0 && (!data.parts || data.parts.length === 0)) {
-                    await orderRef.delete();
-                } else {
-                    await orderRef.update({ broilers: updatedBroilers });
-                }
+                await db.runTransaction(async (tx) => {
+                    const doc = await tx.get(orderRef);
+                    if (!doc.exists) return;
+                    const data = doc.data();
+                    const updatedBroilers = (data.broilers || []).filter((_, i) => i !== item.broilerIndex);
+                    if (updatedBroilers.length === 0 && (!data.parts || data.parts.length === 0)) {
+                        tx.delete(orderRef);
+                    } else {
+                        tx.update(orderRef, { broilers: updatedBroilers });
+                    }
+                });
                 showNotification("Item deleted.", "success");
             } catch (e) { showNotification("Failed.", "error"); }
         }
@@ -1199,15 +1217,18 @@
             }
             try {
                 const orderRef = db.collection('orders').doc(item.orderId);
-                const doc = await orderRef.get();
-                if (doc.exists) {
-                    const broilers = doc.data().broilers;
+                let completed = false;
+                await db.runTransaction(async (tx) => {
+                    const doc = await tx.get(orderRef);
+                    if (!doc.exists) return;
+                    const broilers = doc.data().broilers || [];
                     if (broilers[item.broilerIndex]) {
                         broilers[item.broilerIndex].isInvoiced = true;
-                        await orderRef.update({ broilers: broilers });
-                        showNotification('Completed.', 'success');
+                        tx.update(orderRef, { broilers: broilers });
+                        completed = true;
                     }
-                }
+                });
+                if (completed) showNotification('Completed.', 'success');
             } catch (e) { alert("Error."); }
         }
 
@@ -1259,55 +1280,70 @@
                 }
 
                 const orderRef = db.collection('orders').doc(currentModalTarget.orderId);
-                const docSnap = await orderRef.get();
-                if (docSnap.exists) {
-                    const broilers = docSnap.data().broilers;
-                    const itemData = broilers[currentModalTarget.broilerIndex];
-                    
-                    if (itemData) {
-                        const existingQty = parseInt(itemData.dispatchedQty) || 0;
-                        const existingWeight = parseFloat(itemData.totalWeight) || 0;
-                        const newTotalQty = existingQty + qty;
-
-                        const orderedQty = parseInt(itemData.qty) || 0;
-                        if (newTotalQty > orderedQty) {
-                            if (confirm(`Total dispatched (${newTotalQty}) exceeds order (${orderedQty}). Update order qty?`)) {
-                                itemData.qty = newTotalQty;
-                            }
+                const preCheckSnap = await orderRef.get();
+                let shouldExpandOrderQty = false;
+                if (preCheckSnap.exists) {
+                    const preItem = (preCheckSnap.data().broilers || [])[currentModalTarget.broilerIndex];
+                    if (preItem) {
+                        const previewTotalQty = (parseInt(preItem.dispatchedQty) || 0) + qty;
+                        const previewOrderedQty = parseInt(preItem.qty) || 0;
+                        if (previewTotalQty > previewOrderedQty) {
+                            shouldExpandOrderQty = confirm(`Total dispatched (${previewTotalQty}) exceeds order (${previewOrderedQty}). Update order qty?`);
                         }
-
-                        itemData.dispatchedQty = newTotalQty;
-                        itemData.totalWeight = existingWeight + netWeight;
-                        itemData.lastDispatch = { grossWeight, netWeight, containerType, hasR, isAyamLama, timestamp: new Date().toISOString() };
-                        
-                        if(!itemData.history) itemData.history = [];
-                        itemData.history.push({
-                            qty: qty,
-                            net: netWeight,
-                            ayamLama: isAyamLama, // Track in history
-                            timestamp: new Date().toISOString()
-                        });
-
-                        await orderRef.update({ broilers: broilers });
-                        
-                        // --- DEDUCT AYAM LAMA FROM STOCK ---
-                        if (isAyamLama) {
-                            await db.collection('stock_entries').add({
-                                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-                                grossWeight: 0,
-                                tareWeight: 0,
-                                netWeight: -netWeight,
-                                category: 'Broiler', 
-                                categoryDetails: { type: 'Dispatch Deduction (Ayam Lama)', count: -qty },
-                                container: 'None',
-                                containerDetails: {},
-                                remark: `Deducted for Order (ID: ${currentModalTarget.orderId})`
-                            });
-                        }
-
-                        showNotification('Updated!', 'success');
-                        dispatchModal.classList.add('hidden');
                     }
+                }
+
+                let updated = false;
+                await db.runTransaction(async (tx) => {
+                    const docSnap = await tx.get(orderRef);
+                    if (!docSnap.exists) return;
+                    const broilers = docSnap.data().broilers || [];
+                    const itemData = broilers[currentModalTarget.broilerIndex];
+                    if (!itemData) return;
+
+                    const existingQty = parseInt(itemData.dispatchedQty) || 0;
+                    const existingWeight = parseFloat(itemData.totalWeight) || 0;
+                    const newTotalQty = existingQty + qty;
+                    const orderedQty = parseInt(itemData.qty) || 0;
+
+                    if (shouldExpandOrderQty && newTotalQty > orderedQty) {
+                        itemData.qty = newTotalQty;
+                    }
+
+                    itemData.dispatchedQty = newTotalQty;
+                    itemData.totalWeight = existingWeight + netWeight;
+                    itemData.lastDispatch = { grossWeight, netWeight, containerType, hasR, isAyamLama, timestamp: new Date().toISOString() };
+                    
+                    if (!itemData.history) itemData.history = [];
+                    itemData.history.push({
+                        qty: qty,
+                        net: netWeight,
+                        ayamLama: isAyamLama, // Track in history
+                        timestamp: new Date().toISOString()
+                    });
+
+                    tx.update(orderRef, { broilers: broilers });
+                    updated = true;
+                });
+
+                if (updated) {
+                    // --- DEDUCT AYAM LAMA FROM STOCK ---
+                    if (isAyamLama) {
+                        await db.collection('stock_entries').add({
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                            grossWeight: 0,
+                            tareWeight: 0,
+                            netWeight: -netWeight,
+                            category: 'Broiler', 
+                            categoryDetails: { type: 'Dispatch Deduction (Ayam Lama)', count: -qty },
+                            container: 'None',
+                            containerDetails: {},
+                            remark: `Deducted for Order (ID: ${currentModalTarget.orderId})`
+                        });
+                    }
+
+                    showNotification('Updated!', 'success');
+                    dispatchModal.classList.add('hidden');
                 }
             } catch (e) { 
                 console.error(e);

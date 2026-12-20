@@ -1,11 +1,11 @@
 {
-    "name": "Multi-Function Business System",
-    "short_name": "BusinessSys",
+    "name": "OPF4896 System",
+    "short_name": "OPF4896",
     "start_url": "index.html",
     "display": "standalone",
     "background_color": "#7FFFD4",
     "theme_color": "#7FFFD4",
-    "description": "A POS, Kitchen, and Inventory Management System.",
+    "description": "Ophir Food Marketing Order, Dispatch, and Inventory Management System.",
     "icons": [
         {
             "src": "icons/icon-192.png",

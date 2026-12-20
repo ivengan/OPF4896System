@@ -402,10 +402,11 @@
                 
                 setupCustomDropdown('part-name', 'part-arrow', 'part-dropdown', allInventory);
 
-                // Set default delivery date to tomorrow
+                // Set default delivery date to tomorrow (local timezone)
+                const getLocalDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                 const tomorrow = new Date();
                 tomorrow.setDate(tomorrow.getDate() + 1);
-                document.getElementById('delivery-date').value = tomorrow.toISOString().split('T')[0];
+                document.getElementById('delivery-date').value = getLocalDateStr(tomorrow);
 
             } catch (e) { console.error(e); }
         }
@@ -440,10 +441,10 @@
             renderPartsList();
             selectedCustomer = null;
             document.getElementById('customer-tier-display').className = "hidden";
-            // Re-set default delivery date to tomorrow
+            // Re-set default delivery date to tomorrow (local timezone)
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
-            document.getElementById('delivery-date').value = tomorrow.toISOString().split('T')[0];
+            document.getElementById('delivery-date').value = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
         });
 
         orderForm.addEventListener('submit', (e) => {
@@ -460,7 +461,9 @@
             pendingOrders = [];
             const customerName = selectedCustomer ? selectedCustomer.displayName : document.getElementById('customer-search').value;
             const customerRemark = document.getElementById('customer-remark').value;
-            const deliveryDate = document.getElementById('delivery-date').value || new Date().toISOString().split('T')[0];
+            const nowLocal = new Date();
+            const todayLocalStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+            const deliveryDate = document.getElementById('delivery-date').value || todayLocalStr;
             const generalRemark = document.getElementById('order-general-remark').value;
             
             const wholeQty = parseInt(document.getElementById('broiler-main-qty').value) || 0;

@@ -1,112 +1,132 @@
 // D:\OPF4896System\service-worker.js
-const CACHE_NAME = 'opf-system-v18';
+const CACHE_NAME = 'opf-system-v19';
 const ASSETS = [
   '.',
   'index.html',
+  'dashboard.html',
   'dashboard2.html',
+  'dashboard3.html',
+  'worker_dashboard.html',
   'client.html',
   'order_pending.html',
   'order.html',
+  'd_o.html',
   'broiler_dsptch.html',
   'parts_dsptch.html',
+  'parts_lembik.html',
+  'broiler_rcd.html',
+  'stock_in.html',
+  'chiller_stck.html',
+  'freezer_stck.html',
+  'edit_cust.html',
+  'edit_price.html',
+  'assign_price.html',
+  'edit_sku.html',
   'staff_management.html',
   'report.html',
+  'sales_report.html',
   'setting.html',
-  'edit_sku.html',
+  'ai_library.html',
   'pwa-install.js',
+  'public/js/auth.js',
+  'public/js/firebase-config.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
-  'https://cdn.tailwindcss.com', 
+  'https://cdn.tailwindcss.com',
   'https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js',
-  'https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js',
-  
-  // Unified Attendance System Assets
-  'OPF4896 Attendance/attendance.html',
-  'OPF4896 Attendance/attendance_dashboard.html',
-  'OPF4896 Attendance/attendance_admin.html',
-  'OPF4896 Attendance/leave.html',
-  'OPF4896 Attendance/approve_leave.html',
-  'OPF4896 Attendance/extra_job.html',
-  'OPF4896 Attendance/approve_job.html',
-  'OPF4896 Attendance/firebase-init-attendance.js',
-  'admin.js',
-  'app.js',
-  'OPF4896 Attendance/extra_job.js',
-  'OPF4896 Attendance/approve_job.js',
-  'OPF4896 Attendance/leave.js',
-  'i18n-init.js',
-  'main.js',
-  'locales/en/common.json',
-  'locales/ms/common.json',
-  'locales/ne/common.json',
-  'locales/ta/common.json',
-  'locales/zh/common.json'
+  'https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js'
 ];
 
-// Install Event: Cache files
+// Never intercept Firebase database, storage, or auth API calls
+const BYPASS_HOSTS = [
+  'firestore.googleapis.com',
+  'identitytoolkit.googleapis.com',
+  'securetoken.googleapis.com',
+  'firebasestorage.googleapis.com',
+  'firebasestorage.app',
+  'firebaseio.com',
+  'googleapis.com'
+];
+
+// Install Event: Pre-cache core app shell
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      // Add files individually so one failure doesn't break the whole SW
       return Promise.all(
-        ASSETS.map(url => {
-          return fetch(url, { mode: 'no-cors' }) // Use no-cors for external CDNs like tailwind or firebase
-            .then(response => {
+        ASSETS.map((url) => {
+          const isExternal = url.startsWith('http');
+          return fetch(url, isExternal ? { mode: 'no-cors' } : { cache: 'reload' })
+            .then((response) => {
               if (!response.ok && response.type !== 'opaque') {
-                throw new Error('Network response was not ok');
+                throw new Error(`HTTP ${response.status}`);
               }
               return cache.put(url, response);
             })
-            .catch(error => console.warn('Failed to cache asset:', url, error));
+            .catch((error) => console.warn('Failed to cache asset:', url, error));
         })
       );
     })
   );
 });
 
-// Activate Event: Clean up old caches
+// Activate Event: Clear old caches immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            console.log('Service Worker: Clearing Old Cache', cache);
-            return caches.delete(cache);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((cache) => cache !== CACHE_NAME)
+            .map((cache) => caches.delete(cache))
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
-// Fetch Event: Stale-While-Revalidate for robust offline mode
+// Fetch Event:
+// - Bypass Firebase/Google API traffic completely
+// - Network-First (with cache fallback) for same-origin app files so deployments apply immediately
+// - Cache-First for static external CDNs (Tailwind, Firebase SDK JS)
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return; // Only cache GET requests
-  
+  if (event.request.method !== 'GET') return;
+
+  const url = new URL(event.request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Never cache or intercept live Firebase/Google API requests
+  if (BYPASS_HOSTS.some((host) => url.hostname.endsWith(host))) {
+    return;
+  }
+
+  // Same-origin files: Network-First so bug fixes and updates go live immediately
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // External static CDN libraries: Cache-First with network fallback
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      // Fetch latest from network to update cache in background
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        // Clone response before using it to store in cache
-        const responseToCache = networkResponse.clone();
-        
-        // Cache external APIs and opaque responses safely
-        if (event.request.url.startsWith('http') && 
-           (networkResponse.ok || networkResponse.type === 'opaque')) {
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+      if (cachedResponse) return cachedResponse;
+      return fetch(event.request).then((networkResponse) => {
+        if (networkResponse && (networkResponse.ok || networkResponse.type === 'opaque')) {
+          const copy = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return networkResponse;
-      }).catch((error) => {
-        console.warn('Network fetch failed, serving from cache.', error);
-        // We already return cachedResponse below if network fails
       });
-
-      // Return cached immediately if available, otherwise wait for network
-      return cachedResponse || fetchPromise;
     })
   );
 });

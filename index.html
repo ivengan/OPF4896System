@@ -232,7 +232,6 @@
         let currentPasswordForBio = ''; // For prompted bio enablement
         let currentUserRole = ''; // Role from database
         let currentUserDBPassword = ''; // Cache to avoid slow redundant queries
-        const DEFAULT_ADMIN = { phone: '0176405645', pass: 'admin123' };
         
         const notification = document.getElementById('main-notification');
         function notify(msg, type) {
@@ -287,13 +286,6 @@
             btn.disabled = true;
 
             try {
-                // DEFAULT ADMIN BYPASS check for testing
-                if (currentPhone === DEFAULT_ADMIN.phone) {
-                    currentDocId = 'fixed-admin'; 
-                    proceedWithLoginFlow();
-                    return;
-                }
-
                 currentDocId = null;
                 const query = await db.collection('staff').where('phoneNumber', '==', currentPhone).limit(1).get();
                 
@@ -415,48 +407,19 @@
             btn.disabled = true;
 
             try {
-                // DEFAULT ADMIN BYPASS check for testing
-                if (currentPhone === DEFAULT_ADMIN.phone && pwd === DEFAULT_ADMIN.pass) {
-                    // Also ensure they are in DB if they aren't
-                    const check = await db.collection('staff').where('phoneNumber', '==', currentPhone).get();
-                    if (check.empty) {
-                        await db.collection('staff').add({
-                            phoneNumber: currentPhone,
-                            password: pwd,
-                            role: 'admin',
-                            isAdminCreated: true,
-                            registeredAt: firebase.firestore.FieldValue.serverTimestamp()
-                        });
-                    }
-                    
-                    // Check if biometric should be enabled
-                    if (window.PublicKeyCredential) {
-                        currentPasswordForBio = pwd; // Temporary store for bio prompt
+                if (currentUserDBPassword === pwd) {
+                    // Only prompt biometric setup if user hasn't already chosen/declined
+                    if (currentUserRole === 'worker') {
+                        performLogin();
+                    } else if (window.PublicKeyCredential && localStorage.getItem('bioEnabled') === null) {
+                        currentPasswordForBio = pwd;
                         closeModal('modal-enter-password');
                         openModal('modal-enable-bio');
                     } else {
                         performLogin();
                     }
-                    return;
-                }
-
-                if (currentDocId === 'fixed-admin') {
-                     alert("Incorrect Password for Master Account.");
                 } else {
-                    if (currentUserDBPassword === pwd) {
-                        // Check if biometric should be enabled for regular staff too if not already
-                        if (currentUserRole === 'worker') {
-                            performLogin();
-                        } else if (window.PublicKeyCredential) {
-                            currentPasswordForBio = pwd;
-                            closeModal('modal-enter-password');
-                            openModal('modal-enable-bio');
-                        } else {
-                            performLogin();
-                        }
-                    } else {
-                        alert("Incorrect Password");
-                    }
+                    alert("Incorrect Password");
                 }
             } catch (e) {
                 alert("Error verifying connection");
@@ -497,21 +460,19 @@
             bNo.disabled = true; bFace.disabled = true; bFinger.disabled = true;
 
             try {
-                if (currentPhone !== DEFAULT_ADMIN.phone) {
-                    const check = await db.collection('staff').where('phoneNumber', '==', currentPhone).get();
-                    if (check.empty) {
-                        await db.collection('staff').add({
-                            phoneNumber: currentPhone,
-                            password: pass,
-                            isAdminCreated: false,
-                            registeredAt: firebase.firestore.FieldValue.serverTimestamp()
-                        });
-                    } else {
-                        await db.collection('staff').doc(check.docs[0].id).update({
-                            password: pass,
-                            registeredAt: firebase.firestore.FieldValue.serverTimestamp()
-                        });
-                    }
+                const check = await db.collection('staff').where('phoneNumber', '==', currentPhone).get();
+                if (check.empty) {
+                    await db.collection('staff').add({
+                        phoneNumber: currentPhone,
+                        password: pass,
+                        isAdminCreated: false,
+                        registeredAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                } else {
+                    await db.collection('staff').doc(check.docs[0].id).update({
+                        password: pass,
+                        registeredAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
                 }
                 
                 if (enableBio && window.PublicKeyCredential) {

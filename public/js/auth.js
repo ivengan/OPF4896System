@@ -14,6 +14,7 @@
 function logout() {
     localStorage.removeItem('loginExpiry');
     localStorage.removeItem('user_phone');
+    localStorage.removeItem('user_role');
     // Redirect to login
     window.location.href = 'index.html'; 
 }
