@@ -33,12 +33,22 @@
         <!-- Add New Staff Form -->
         <div class="bg-white rounded-2xl shadow-xl p-6 animate-pop">
             <h2 class="text-xl font-bold mb-1 text-indigo-700">Add New Staff / Worker</h2>
-            <p class="text-xs text-gray-500 mb-4">Default access: Worker Panel (7 operational pages). Only BOSS has full access, bypass, and auto-attendance.</p>
+            <p class="text-xs text-gray-500 mb-4">Name &amp; IC are for admin record keeping only. Login remains Phone Number + Password / Biometric.</p>
             <div id="form-msg" class="hidden mb-4 p-3 rounded-lg text-sm font-bold"></div>
             
             <form id="add-staff-form" class="space-y-4">
                 <div>
-                    <label class="block text-sm font-bold text-gray-500 mb-1 uppercase tracking-wider">Phone Number</label>
+                    <label class="block text-sm font-bold text-gray-500 mb-1 uppercase tracking-wider">Staff Name</label>
+                    <input type="text" id="staff-name" placeholder="Enter full name" required
+                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-lg font-semibold">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-500 mb-1 uppercase tracking-wider">IC Number (Identity Card / Social No.)</label>
+                    <input type="text" id="staff-ic" placeholder="e.g. 900101-01-1234" required
+                        class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-mono tracking-wide">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-500 mb-1 uppercase tracking-wider">Phone Number (For Login)</label>
                     <input type="tel" id="staff-phone" placeholder="01xxxxxxxxx" maxlength="11" required
                         class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-lg font-semibold tracking-wide">
                 </div>
@@ -64,21 +74,34 @@
                 Current Staff
                 <span id="staff-count" class="bg-gray-100 text-gray-500 text-sm py-1 px-3 rounded-full">0</span>
             </h2>
-            <div id="staff-list" class="divide-y divide-gray-100 max-h-[32rem] overflow-y-auto pr-1">
+            <div id="staff-list" class="divide-y divide-gray-100 max-h-[36rem] overflow-y-auto pr-1">
                 <div class="py-10 text-center text-gray-400">Loading staff list...</div>
             </div>
         </div>
     </div>
 
-    <!-- Edit Extra Pages Modal -->
+    <!-- Edit Staff Info & Extra Pages Modal -->
     <div id="edit-access-modal" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-pop">
-            <h3 class="text-lg font-bold text-gray-900 mb-1">Edit Extra Page Access</h3>
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 animate-pop max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-bold text-gray-900 mb-1">Edit Staff Info &amp; Page Access</h3>
             <p id="edit-access-phone" class="text-sm text-indigo-600 font-bold mb-4"></p>
-            <div id="edit-pages-grid" class="grid grid-cols-2 gap-2 text-sm bg-gray-50 p-3 rounded-xl border border-gray-200 max-h-72 overflow-y-auto mb-5"></div>
+            <div class="space-y-3 mb-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">Staff Name</label>
+                    <input type="text" id="edit-staff-name" placeholder="Enter full name"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">IC Number</label>
+                    <input type="text" id="edit-staff-ic" placeholder="e.g. 900101-01-1234"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
+                </div>
+            </div>
+            <label class="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-wider">Extra Allowed Pages</label>
+            <div id="edit-pages-grid" class="grid grid-cols-2 gap-2 text-sm bg-gray-50 p-3 rounded-xl border border-gray-200 max-h-60 overflow-y-auto mb-5"></div>
             <div class="flex gap-3">
                 <button type="button" id="edit-access-cancel" class="flex-1 bg-gray-200 text-gray-800 font-bold py-3 rounded-xl hover:bg-gray-300 transition">Cancel</button>
-                <button type="button" id="edit-access-save" class="flex-1 bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition">Save Access</button>
+                <button type="button" id="edit-access-save" class="flex-1 bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition">Save Changes</button>
             </div>
         </div>
     </div>
@@ -106,6 +129,10 @@
 
         const PAGE_LABEL_MAP = Object.fromEntries(GRANTABLE_PAGES.map(p => [p.page, p.label]));
 
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
         // FIREBASE INIT
         const firebaseConfig = {
             apiKey: "AIzaSyBQAKliT1QN8H-FOuNzvUGArbyQfM_U5MA",
@@ -127,6 +154,8 @@
         const editAccessModal = document.getElementById('edit-access-modal');
         const editPagesGrid = document.getElementById('edit-pages-grid');
         const editAccessPhone = document.getElementById('edit-access-phone');
+        const editNameInput = document.getElementById('edit-staff-name');
+        const editIcInput = document.getElementById('edit-staff-ic');
 
         let editingDocId = null;
         let staffCache = new Map();
@@ -161,11 +190,17 @@
                 }
                 listContainer.innerHTML = snapshot.docs.map(doc => {
                     const data = doc.data();
+                    const name = (data.name || data.staffName || '').trim();
+                    const ic = (data.icNumber || data.ic || '').trim();
                     const phone = data.phoneNumber || data.PhoneNumber || 'Unknown';
                     const pass = data.password || data.Password || '****';
                     const isBoss = (phone === BOSS_PHONE);
                     const allowedPages = Array.isArray(data.allowedPages) ? data.allowedPages : [];
-                    staffCache.set(doc.id, { phone, allowedPages });
+                    staffCache.set(doc.id, { name, ic, phone, allowedPages });
+
+                    const displayTitle = name
+                        ? escapeHtml(name)
+                        : (isBoss ? 'BOSS' : '<span class="italic text-gray-400 font-normal">Unnamed Staff</span>');
 
                     const badgesHtml = isBoss
                         ? `<div class="mt-1.5 text-xs font-bold text-amber-700 bg-amber-100 inline-block px-2 py-0.5 rounded-md">Full Access • Bypass • Auto Attendance</div>`
@@ -176,8 +211,8 @@
                     const actionsHtml = isBoss
                         ? `<span class="text-xs font-bold text-amber-600 px-2 py-1 bg-amber-50 rounded-lg">BOSS</span>`
                         : `<div class="flex items-center gap-1 shrink-0">
-                               <button onclick="openEditAccess('${doc.id}')" class="px-2.5 py-1.5 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition">Edit Access</button>
-                               <button onclick="deleteStaff('${doc.id}', '${phone}')" class="p-2 text-red-400 hover:text-red-600 transition" title="Delete">
+                               <button onclick="openEditAccess('${doc.id}')" class="px-2.5 py-1.5 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition">Edit</button>
+                               <button onclick="deleteStaff('${doc.id}', '${escapeHtml(name || phone)}')" class="p-2 text-red-400 hover:text-red-600 transition" title="Delete">
                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                </button>
                            </div>`;
@@ -185,8 +220,15 @@
                     return `
                         <div class="py-4 flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <div class="font-bold text-gray-900">${phone} <span class="ml-2 text-[10px] font-bold px-2 py-0.5 ${isBoss ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'} rounded-full uppercase align-middle">${isBoss ? 'BOSS' : 'STAFF / WORKER'}</span></div>
-                                <div class="text-sm text-gray-400 font-mono mt-0.5">PWD: ${pass}</div>
+                                <div class="font-bold text-gray-900 text-lg leading-snug">
+                                    ${displayTitle}
+                                    <span class="ml-2 text-[10px] font-bold px-2 py-0.5 ${isBoss ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'} rounded-full uppercase align-middle">${isBoss ? 'BOSS' : 'STAFF / WORKER'}</span>
+                                </div>
+                                <div class="text-sm text-gray-600 mt-1 space-y-0.5">
+                                    <div><span class="font-semibold text-gray-400">Phone:</span> <span class="font-mono font-semibold text-gray-800">${escapeHtml(phone)}</span></div>
+                                    <div><span class="font-semibold text-gray-400">IC:</span> <span class="font-mono text-gray-700">${ic ? escapeHtml(ic) : '<span class="italic text-gray-400">Not set</span>'}</span></div>
+                                    <div><span class="font-semibold text-gray-400">PWD:</span> <span class="font-mono text-gray-500">${escapeHtml(pass)}</span></div>
+                                </div>
                                 ${badgesHtml}
                             </div>
                             ${actionsHtml}
@@ -202,10 +244,14 @@
         // ADD STAFF
         form.onsubmit = async (e) => {
             e.preventDefault();
+            const name = document.getElementById('staff-name').value.trim();
+            const ic = document.getElementById('staff-ic').value.trim();
             const phone = document.getElementById('staff-phone').value.replace(/\D/g, '');
             const pass = document.getElementById('staff-password').value.trim();
             const btn = document.getElementById('submit-btn');
 
+            if (!name) return showMsg('Please enter staff name.', 'error');
+            if (!ic) return showMsg('Please enter staff IC number.', 'error');
             if (!/^01\d{7,10}$/.test(phone)) return showMsg('Invalid phone format (01xxxxxxxx)', 'error');
             if (phone === BOSS_PHONE) return showMsg('This number is reserved for BOSS.', 'error');
             if (pass.length < 4) return showMsg('Password too short', 'error');
@@ -222,6 +268,8 @@
                 }
 
                 await db.collection('staff').add({
+                    name: name,
+                    icNumber: ic,
                     phoneNumber: phone,
                     password: pass,
                     role: 'worker',
@@ -230,7 +278,7 @@
                     isAdminCreated: true
                 });
 
-                showMsg('Staff account created successfully!', 'success');
+                showMsg(`Staff account for ${name} created successfully!`, 'success');
                 form.reset();
                 renderPageCheckboxes(createPagesGrid, 'create', []);
             } catch (err) {
@@ -241,12 +289,14 @@
             }
         };
 
-        // EDIT EXTRA ACCESS MODAL
+        // EDIT STAFF INFO & EXTRA ACCESS MODAL
         window.openEditAccess = (docId) => {
             const entry = staffCache.get(docId);
             if (!entry) return;
             editingDocId = docId;
-            editAccessPhone.textContent = `Account: ${entry.phone}`;
+            editAccessPhone.textContent = `Phone: ${entry.phone}`;
+            editNameInput.value = entry.name || '';
+            editIcInput.value = entry.ic || '';
             renderPageCheckboxes(editPagesGrid, 'edit', entry.allowedPages);
             editAccessModal.classList.remove('hidden');
         };
@@ -260,31 +310,38 @@
             if (!editingDocId) return;
             const saveBtn = document.getElementById('edit-access-save');
             if (saveBtn.disabled) return;
+
+            const updatedName = editNameInput.value.trim();
+            const updatedIc = editIcInput.value.trim();
+            const allowedPages = Array.from(document.querySelectorAll('.edit-page-cb:checked')).map(cb => cb.value);
+
             saveBtn.disabled = true;
             saveBtn.textContent = 'Saving...';
 
-            const allowedPages = Array.from(document.querySelectorAll('.edit-page-cb:checked')).map(cb => cb.value);
             try {
                 await db.collection('staff').doc(editingDocId).update({
+                    name: updatedName,
+                    icNumber: updatedIc,
                     role: 'worker',
                     allowedPages: allowedPages
                 });
                 editAccessModal.classList.add('hidden');
                 editingDocId = null;
-                showMsg('Extra page access updated!', 'success');
+                showMsg('Staff info & access updated!', 'success');
             } catch (err) {
                 console.error(err);
-                alert('Failed to update access: ' + err.message);
+                alert('Failed to update: ' + err.message);
             } finally {
                 saveBtn.disabled = false;
-                saveBtn.textContent = 'Save Access';
+                saveBtn.textContent = 'Save Changes';
             }
         });
 
         // DELETE STAFF
-        window.deleteStaff = async (id, phone) => {
-            if (phone === BOSS_PHONE) return alert('Cannot delete the BOSS account.');
-            if (!confirm(`Are you sure you want to delete staff account for ${phone}?`)) return;
+        window.deleteStaff = async (id, label) => {
+            const entry = staffCache.get(id);
+            if (entry && entry.phone === BOSS_PHONE) return alert('Cannot delete the BOSS account.');
+            if (!confirm(`Are you sure you want to delete staff account for ${label}?`)) return;
             try {
                 await db.collection('staff').doc(id).delete();
                 alert('Account deleted.');
