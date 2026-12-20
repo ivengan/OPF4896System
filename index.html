@@ -232,6 +232,7 @@
         let currentPasswordForBio = ''; // For prompted bio enablement
         let currentUserRole = ''; // Role from database
         let currentUserDBPassword = ''; // Cache to avoid slow redundant queries
+        let currentAllowedPages = []; // Extra pages granted to this user by BOSS
         const DEFAULT_ADMIN = { phone: '0176405645', pass: 'admin123' };
         
         const notification = document.getElementById('main-notification');
@@ -253,10 +254,10 @@
         window.addEventListener('DOMContentLoaded', () => {
             const loginExpiry = localStorage.getItem('loginExpiry');
             if (loginExpiry && Date.now() < parseInt(loginExpiry)) {
-                if (localStorage.getItem('user_role') === 'worker') {
-                    window.location.href = 'worker_dashboard.html';
-                } else {
+                if (localStorage.getItem('user_phone') === DEFAULT_ADMIN.phone) {
                     openModal('modal-destination');
+                } else {
+                    window.location.href = 'worker_dashboard.html';
                 }
             }
             if (window.PublicKeyCredential) {
@@ -291,6 +292,7 @@
                 if (currentPhone === DEFAULT_ADMIN.phone) {
                     currentDocId = 'fixed-admin';
                     currentUserRole = 'admin';
+                    currentAllowedPages = ['*'];
                     proceedWithLoginFlow();
                     return;
                 }
@@ -304,7 +306,9 @@
                     const doc = query.docs[0];
                     const data = doc.data();
                     const dbPassword = data.password || data.Password || null;
-                    currentUserRole = data.role || data.Role || '';
+                    // All non-BOSS users share the same limited staff/worker tier
+                    currentUserRole = 'worker';
+                    currentAllowedPages = Array.isArray(data.allowedPages) ? data.allowedPages : [];
                     currentUserDBPassword = dbPassword;
 
                     if (!dbPassword) {
@@ -621,25 +625,24 @@
 
         // --- 8. COMMON LOGIN FUNCTION ---
         function performLogin() {
+            const isBoss = (currentPhone === DEFAULT_ADMIN.phone);
             const sessionDuration = 12 * 60 * 60 * 1000;
             localStorage.setItem('loginExpiry', Date.now() + sessionDuration);
             localStorage.setItem('user_phone', currentPhone);
-            localStorage.setItem('user_role', currentUserRole);
+            localStorage.setItem('user_role', isBoss ? 'admin' : 'worker');
+            localStorage.setItem('allowed_pages', JSON.stringify(isBoss ? ['*'] : currentAllowedPages));
 
-            // Auto-record daily attendance whenever BOSS number logs in
-            if (currentPhone === DEFAULT_ADMIN.phone) {
+            // ONLY BOSS has auto-attendance and full dashboard access
+            if (isBoss) {
                 recordBossDailyAttendance(currentPhone);
-            }
-            
-            if (currentUserRole === 'worker') {
-                window.location.href = 'worker_dashboard.html';
+                closeModal('modal-enter-password');
+                closeModal('modal-login-choice');
+                closeModal('modal-unregistered');
+                openModal('modal-destination');
                 return;
             }
 
-            closeModal('modal-enter-password');
-            closeModal('modal-login-choice');
-            closeModal('modal-unregistered');
-            openModal('modal-destination');
+            window.location.href = 'worker_dashboard.html';
         }
 
         if ('serviceWorker' in navigator) {
