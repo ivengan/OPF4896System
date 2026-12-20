@@ -12,6 +12,8 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     
     <style>
         /* Landscape enforcement: Show overlay if in portrait on mobile/touch devices only */
@@ -142,9 +144,79 @@
     </div>
 
     <script>
-        // Check simple authentication flag
-        if (!localStorage.getItem('user_phone')) {
-            window.location.href = 'index.html';
+        // Check authentication & session expiry
+        const _loginExpiry = localStorage.getItem('loginExpiry');
+        const _userPhone = localStorage.getItem('user_phone');
+        if (!_userPhone || !_loginExpiry || Date.now() >= parseInt(_loginExpiry)) {
+            localStorage.removeItem('user_phone');
+            localStorage.removeItem('loginExpiry');
+            localStorage.removeItem('user_role');
+            localStorage.removeItem('allowed_pages');
+            window.location.replace('index.html');
+        }
+
+        const EXTRA_PAGE_LABELS = {
+            'order_pending.html': 'Approve Orders',
+            'chiller_stck.html': 'Chiller Stock',
+            'freezer_stck.html': 'Freezer Stock',
+            'report.html': 'Operations Report',
+            'sales_report.html': 'Sales Analysis',
+            'edit_cust.html': 'Edit Customers',
+            'edit_sku.html': 'Add/Edit SKU',
+            'edit_price.html': 'Edit Pricing',
+            'assign_price.html': 'Assign Pricing',
+            'setting.html': 'Settings',
+            'ai_library.html': 'AI Library',
+            'client.html': 'Client Order'
+        };
+
+        function renderExtraAllowedButtons(pages) {
+            const container = document.getElementById('sortable-menu');
+            // Remove existing dynamic extra buttons before re-rendering
+            container.querySelectorAll('.extra-granted-btn').forEach(el => el.remove());
+            if (!Array.isArray(pages)) return;
+
+            pages.forEach(page => {
+                if (!EXTRA_PAGE_LABELS[page]) return;
+                const btn = document.createElement('button');
+                btn.id = 'btn-extra-' + page.replace(/[^a-z0-9]/gi, '-');
+                btn.className = 'menu-btn extra-granted-btn';
+                btn.style.backgroundColor = '#1d4ed8';
+                btn.textContent = EXTRA_PAGE_LABELS[page];
+                btn.onclick = function() { loadPage(page, this); };
+                container.appendChild(btn);
+            });
+            loadOrder();
+        }
+
+        function syncExtraPermissions() {
+            // Render immediately from cached localStorage
+            try {
+                const cached = JSON.parse(localStorage.getItem('allowed_pages') || '[]');
+                renderExtraAllowedButtons(cached);
+            } catch (e) {}
+
+            // Refresh live from Firestore so BOSS grants/revokes apply immediately
+            if (!_userPhone || _userPhone === '0176405645' || typeof firebase === 'undefined') return;
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp({
+                        apiKey: "AIzaSyBQAKliT1QN8H-FOuNzvUGArbyQfM_U5MA",
+                        authDomain: "opf4896system.firebaseapp.com",
+                        projectId: "opf4896system",
+                        storageBucket: "opf4896system.firebasestorage.app",
+                        messagingSenderId: "150864121707",
+                        appId: "1:150864121707:web:b3161a86514c1d86dd062e"
+                    });
+                }
+                const db = firebase.firestore();
+                db.collection('staff').where('phoneNumber', '==', _userPhone).limit(1).get().then(snap => {
+                    if (snap.empty) return;
+                    const allowed = Array.isArray(snap.docs[0].data().allowedPages) ? snap.docs[0].data().allowedPages : [];
+                    localStorage.setItem('allowed_pages', JSON.stringify(allowed));
+                    renderExtraAllowedButtons(allowed);
+                }).catch(() => {});
+            } catch (e) {}
         }
 
         let arrangeMode = false;
@@ -152,6 +224,7 @@
         let sortableInstance;
 
         document.addEventListener('DOMContentLoaded', () => {
+            syncExtraPermissions();
             loadOrder();
             
             const sortableMenu = document.getElementById('sortable-menu');
@@ -283,6 +356,8 @@
             if (arrangeMode) return;
             localStorage.removeItem('user_phone');
             localStorage.removeItem('loginExpiry');
+            localStorage.removeItem('user_role');
+            localStorage.removeItem('allowed_pages');
             window.location.href = 'index.html';
         }
     </script>

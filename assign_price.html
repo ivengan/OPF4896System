@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <!-- Auth & Role Guard -->
-    <script>(function(){const e=localStorage.getItem('loginExpiry');if(!e||Date.now()>=parseInt(e)){localStorage.removeItem('loginExpiry');localStorage.removeItem('user_phone');localStorage.removeItem('user_role');window.location.replace('index.html');return;}if(localStorage.getItem('user_role')==='worker'){window.location.replace('worker_dashboard.html');}})();</script>
+    <!-- Page Access Guard -->
+    <script>(function(){const e=localStorage.getItem('loginExpiry');if(!e||Date.now()>=parseInt(e)){localStorage.removeItem('loginExpiry');localStorage.removeItem('user_phone');localStorage.removeItem('user_role');localStorage.removeItem('allowed_pages');window.location.replace('index.html');return;}if(localStorage.getItem('user_phone')==='0176405645')return;let a=[];try{a=JSON.parse(localStorage.getItem('allowed_pages')||'[]');}catch(err){}if(!Array.isArray(a)||!a.includes('assign_price.html')){window.location.replace('worker_dashboard.html');}})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Assign Pricing - Multi-Function System</title>
