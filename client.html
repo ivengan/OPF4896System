@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Auth Guard -->
+    <script>(function(){const e=localStorage.getItem('loginExpiry');if(!e||Date.now()>=parseInt(e)){localStorage.removeItem('loginExpiry');localStorage.removeItem('user_phone');localStorage.removeItem('user_role');window.location.replace('index.html');}})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Client Portal - Submit Order</title>
@@ -246,10 +248,10 @@
         const loginScreen = document.getElementById('login-screen');
         const orderScreen = document.getElementById('order-screen');
 
-        // Setup Dates
+        // Setup Dates (local timezone)
         const today = new Date();
         today.setDate(today.getDate() + 1);
-        const tomorrowStr = today.toISOString().split('T')[0];
+        const tomorrowStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         document.getElementById('order-date').value = tomorrowStr;
         document.getElementById('order-date').min = tomorrowStr;
         

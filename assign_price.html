@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <!-- Auth & Role Guard -->
+    <script>(function(){const e=localStorage.getItem('loginExpiry');if(!e||Date.now()>=parseInt(e)){localStorage.removeItem('loginExpiry');localStorage.removeItem('user_phone');localStorage.removeItem('user_role');window.location.replace('index.html');return;}if(localStorage.getItem('user_role')==='worker'){window.location.replace('worker_dashboard.html');}})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Assign Pricing - Multi-Function System</title>
@@ -338,6 +340,7 @@
         });
         
         spConfirmBtn.addEventListener('click', async () => {
+            if (spConfirmBtn.disabled) return;
             const custName = spCustNameInput.value;
             const itemName = spItemNameInput.value;
             const price = parseFloat(spPriceInput.value);
@@ -352,6 +355,7 @@
                 return;
             }
 
+            spConfirmBtn.disabled = true;
             try {
                 await db.collection('customers').doc(customer.id).set({
                     specialPrices: { [itemName]: price }
@@ -363,6 +367,8 @@
                 loadData();
             } catch (error) {
                  showNotification('Error setting special price.', 'error');
+            } finally {
+                spConfirmBtn.disabled = false;
             }
         });
         
