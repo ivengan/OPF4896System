@@ -232,6 +232,7 @@
         let currentPasswordForBio = ''; // For prompted bio enablement
         let currentUserRole = ''; // Role from database
         let currentUserDBPassword = ''; // Cache to avoid slow redundant queries
+        const DEFAULT_ADMIN = { phone: '0176405645', pass: 'admin123' };
         
         const notification = document.getElementById('main-notification');
         function notify(msg, type) {
@@ -286,6 +287,14 @@
             btn.disabled = true;
 
             try {
+                // DEFAULT ADMIN (Boss) login check
+                if (currentPhone === DEFAULT_ADMIN.phone) {
+                    currentDocId = 'fixed-admin';
+                    currentUserRole = 'admin';
+                    proceedWithLoginFlow();
+                    return;
+                }
+
                 currentDocId = null;
                 const query = await db.collection('staff').where('phoneNumber', '==', currentPhone).limit(1).get();
                 
@@ -407,7 +416,32 @@
             btn.disabled = true;
 
             try {
-                if (currentUserDBPassword === pwd) {
+                // DEFAULT ADMIN (Boss) login check
+                if (currentPhone === DEFAULT_ADMIN.phone && pwd === DEFAULT_ADMIN.pass) {
+                    currentUserRole = 'admin';
+                    const check = await db.collection('staff').where('phoneNumber', '==', currentPhone).get();
+                    if (check.empty) {
+                        await db.collection('staff').add({
+                            phoneNumber: currentPhone,
+                            password: pwd,
+                            role: 'admin',
+                            isAdminCreated: true,
+                            registeredAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    }
+                    if (window.PublicKeyCredential && localStorage.getItem('bioEnabled') === null) {
+                        currentPasswordForBio = pwd;
+                        closeModal('modal-enter-password');
+                        openModal('modal-enable-bio');
+                    } else {
+                        performLogin();
+                    }
+                    return;
+                }
+
+                if (currentDocId === 'fixed-admin') {
+                    alert("Incorrect Password for Master Account.");
+                } else if (currentUserDBPassword === pwd) {
                     // Only prompt biometric setup if user hasn't already chosen/declined
                     if (currentUserRole === 'worker') {
                         performLogin();
@@ -460,19 +494,21 @@
             bNo.disabled = true; bFace.disabled = true; bFinger.disabled = true;
 
             try {
-                const check = await db.collection('staff').where('phoneNumber', '==', currentPhone).get();
-                if (check.empty) {
-                    await db.collection('staff').add({
-                        phoneNumber: currentPhone,
-                        password: pass,
-                        isAdminCreated: false,
-                        registeredAt: firebase.firestore.FieldValue.serverTimestamp()
-                    });
-                } else {
-                    await db.collection('staff').doc(check.docs[0].id).update({
-                        password: pass,
-                        registeredAt: firebase.firestore.FieldValue.serverTimestamp()
-                    });
+                if (currentPhone !== DEFAULT_ADMIN.phone) {
+                    const check = await db.collection('staff').where('phoneNumber', '==', currentPhone).get();
+                    if (check.empty) {
+                        await db.collection('staff').add({
+                            phoneNumber: currentPhone,
+                            password: pass,
+                            isAdminCreated: false,
+                            registeredAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    } else {
+                        await db.collection('staff').doc(check.docs[0].id).update({
+                            password: pass,
+                            registeredAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    }
                 }
                 
                 if (enableBio && window.PublicKeyCredential) {
@@ -517,12 +553,83 @@
             }
         }
 
-        // --- 7. COMMON LOGIN FUNCTION ---
+        // --- 7. BOSS AUTO-ATTENDANCE (Separate Attendance Firebase DB) ---
+        const attendanceFirebaseConfig = {
+            apiKey: "AIzaSyDdJFQnJRhgxQ9Kagi05QEfvCmQiBh1I5g",
+            authDomain: "staff-attendance-ofm996.firebaseapp.com",
+            projectId: "staff-attendance-ofm996",
+            storageBucket: "staff-attendance-ofm996.appspot.com",
+            messagingSenderId: "648712051169",
+            appId: "1:648712051169:web:811d3daea5f07fbcea9aa0"
+        };
+
+        async function recordBossDailyAttendance(phone) {
+            try {
+                let attendanceApp;
+                try {
+                    attendanceApp = firebase.app("attendanceApp");
+                } catch (e) {
+                    attendanceApp = firebase.initializeApp(attendanceFirebaseConfig, "attendanceApp");
+                }
+                const attDb = attendanceApp.firestore();
+
+                // Local timezone YYYY-MM-DD (Malaysia UTC+8)
+                const now = new Date();
+                const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                const docId = `${phone}_${todayStr}`;
+                const attRef = attDb.collection('attendance').doc(docId);
+                const attSnap = await attRef.get();
+
+                // Idempotent: only record once per day (keep original first clock-in time)
+                if (attSnap.exists) return;
+
+                // Resolve Boss name/role from Attendance 'staffs' collection (or create if missing)
+                let staffName = 'Boss';
+                let staffRole = 'staff';
+                const staffSnap = await attDb.collection('staffs').where('phone', '==', phone).limit(1).get();
+                if (!staffSnap.empty) {
+                    const s = staffSnap.docs[0].data();
+                    staffName = s.name || 'Boss';
+                    staffRole = s.role || 'staff';
+                } else {
+                    await attDb.collection('staffs').add({
+                        name: staffName,
+                        phone: phone,
+                        role: staffRole,
+                        admin: true
+                    });
+                }
+
+                // Store in exact schema read by Attendance Admin & PDF Log Reports
+                await attRef.set({
+                    phone: phone,
+                    name: staffName,
+                    role: staffRole,
+                    date: todayStr,
+                    sessions: [{
+                        clockIn: firebase.firestore.Timestamp.now(),
+                        clockOut: null,
+                        type: 'normal'
+                    }],
+                    autoRecordedByLogin: true
+                });
+                console.log('Boss daily attendance auto-recorded:', docId);
+            } catch (err) {
+                console.warn('Boss auto-attendance skipped/failed (non-blocking):', err);
+            }
+        }
+
+        // --- 8. COMMON LOGIN FUNCTION ---
         function performLogin() {
             const sessionDuration = 12 * 60 * 60 * 1000;
             localStorage.setItem('loginExpiry', Date.now() + sessionDuration);
             localStorage.setItem('user_phone', currentPhone);
             localStorage.setItem('user_role', currentUserRole);
+
+            // Auto-record daily attendance whenever BOSS number logs in
+            if (currentPhone === DEFAULT_ADMIN.phone) {
+                recordBossDailyAttendance(currentPhone);
+            }
             
             if (currentUserRole === 'worker') {
                 window.location.href = 'worker_dashboard.html';
