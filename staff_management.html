@@ -43,8 +43,8 @@
                         class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-lg font-semibold">
                 </div>
                 <div>
-                    <label class="block text-sm font-bold text-gray-500 mb-1 uppercase tracking-wider">IC Number (Identity Card / Social No.)</label>
-                    <input type="text" id="staff-ic" placeholder="e.g. 900101-01-1234" required
+                    <label class="block text-sm font-bold text-gray-500 mb-1 uppercase tracking-wider">Social Number (IC / Passport / Work Permit)</label>
+                    <input type="text" id="staff-ic" placeholder="Any characters (e.g. 900101-01-1234 / A12345678)" required
                         class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-mono tracking-wide">
                 </div>
                 <div>
@@ -92,8 +92,8 @@
                         class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-semibold">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">IC Number</label>
-                    <input type="text" id="edit-staff-ic" placeholder="e.g. 900101-01-1234"
+                    <label class="block text-xs font-bold text-gray-500 mb-1 uppercase tracking-wider">Social Number (IC / Passport / Work Permit)</label>
+                    <input type="text" id="edit-staff-ic" placeholder="Any characters (e.g. 900101-01-1234 / A12345678)"
                         class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none font-mono">
                 </div>
             </div>
@@ -182,29 +182,32 @@
         // LOAD STAFF LIST
         function loadStaff() {
             db.collection('staff').orderBy('phoneNumber', 'asc').onSnapshot(snapshot => {
-                countBadge.textContent = snapshot.size;
                 staffCache.clear();
-                if (snapshot.empty) {
+                const visibleDocs = snapshot.docs.filter(doc => {
+                    const data = doc.data();
+                    const phone = data.phoneNumber || data.PhoneNumber || '';
+                    return phone !== BOSS_PHONE;
+                });
+
+                countBadge.textContent = visibleDocs.length;
+                if (visibleDocs.length === 0) {
                     listContainer.innerHTML = '<div class="py-10 text-center text-gray-400">No staff found</div>';
                     return;
                 }
-                listContainer.innerHTML = snapshot.docs.map(doc => {
+                listContainer.innerHTML = visibleDocs.map(doc => {
                     const data = doc.data();
                     const name = (data.name || data.staffName || '').trim();
                     const ic = (data.icNumber || data.ic || '').trim();
                     const phone = data.phoneNumber || data.PhoneNumber || 'Unknown';
                     const pass = data.password || data.Password || '****';
-                    const isBoss = (phone === BOSS_PHONE);
                     const allowedPages = Array.isArray(data.allowedPages) ? data.allowedPages : [];
                     staffCache.set(doc.id, { name, ic, phone, allowedPages });
 
                     const displayTitle = name
                         ? escapeHtml(name)
-                        : (isBoss ? 'BOSS' : '<span class="italic text-gray-400 font-normal">Unnamed Staff</span>');
+                        : '<span class="italic text-gray-400 font-normal">Unnamed Staff</span>';
 
-                    const actionsHtml = isBoss
-                        ? ''
-                        : `<div class="flex items-center gap-1 shrink-0">
+                    const actionsHtml = `<div class="flex items-center gap-1 shrink-0">
                                <button onclick="openEditAccess('${doc.id}')" class="px-2.5 py-1.5 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition">Edit</button>
                                <button onclick="deleteStaff('${doc.id}', '${escapeHtml(name || phone)}')" class="p-2 text-red-400 hover:text-red-600 transition" title="Delete">
                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
