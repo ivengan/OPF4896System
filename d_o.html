@@ -373,8 +373,8 @@
             <!-- Left Signatures -->
             <div style="width: 50%;">
                 <div>
-                    <div style="margin-bottom: 4px; font-weight: bold;">Issued By</div>
-                    <div id="print-issued-by" style="width: 160px; font-weight: bold; text-transform: uppercase;">COUNTER</div>
+                    <div style="margin-bottom: 30px; font-weight: bold;">Issued By</div>
+                    <div id="print-issued-by" style="width: 160px; border-bottom: 1px solid black; min-height: 16px;"></div>
                 </div>
             </div>
             <!-- Right Signature -->
@@ -932,10 +932,10 @@
             document.getElementById('print-total-weight').textContent = totalWeight.toFixed(2) + ' KG';
             document.getElementById('print-total-amount').textContent = hasPrice ? totalAmount.toFixed(2) : '-';
 
-            // Issued By Signature Area
+            // Issued By Signature Area (keep empty underline for pen signature)
             const issuedByEl = document.getElementById('print-issued-by');
             if (issuedByEl) {
-                issuedByEl.textContent = verifiedUserName || 'COUNTER';
+                issuedByEl.textContent = '';
             }
         }
 
