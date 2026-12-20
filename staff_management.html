@@ -202,14 +202,8 @@
                         ? escapeHtml(name)
                         : (isBoss ? 'BOSS' : '<span class="italic text-gray-400 font-normal">Unnamed Staff</span>');
 
-                    const badgesHtml = isBoss
-                        ? `<div class="mt-1.5 text-xs font-bold text-amber-700 bg-amber-100 inline-block px-2 py-0.5 rounded-md">Full Access • Bypass • Auto Attendance</div>`
-                        : (allowedPages.length > 0
-                            ? `<div class="mt-1.5 flex flex-wrap gap-1">${allowedPages.map(p => `<span class="text-[11px] font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-md">${PAGE_LABEL_MAP[p] || p}</span>`).join('')}</div>`
-                            : `<div class="mt-1 text-xs text-gray-400">Default Worker Panel (7 pages) only</div>`);
-
                     const actionsHtml = isBoss
-                        ? `<span class="text-xs font-bold text-amber-600 px-2 py-1 bg-amber-50 rounded-lg">BOSS</span>`
+                        ? ''
                         : `<div class="flex items-center gap-1 shrink-0">
                                <button onclick="openEditAccess('${doc.id}')" class="px-2.5 py-1.5 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition">Edit</button>
                                <button onclick="deleteStaff('${doc.id}', '${escapeHtml(name || phone)}')" class="p-2 text-red-400 hover:text-red-600 transition" title="Delete">
@@ -220,16 +214,12 @@
                     return `
                         <div class="py-4 flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <div class="font-bold text-gray-900 text-lg leading-snug">
-                                    ${displayTitle}
-                                    <span class="ml-2 text-[10px] font-bold px-2 py-0.5 ${isBoss ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'} rounded-full uppercase align-middle">${isBoss ? 'BOSS' : 'STAFF / WORKER'}</span>
-                                </div>
+                                <div class="font-bold text-gray-900 text-lg leading-snug">${displayTitle}</div>
                                 <div class="text-sm text-gray-600 mt-1 space-y-0.5">
+                                    <div><span class="font-semibold text-gray-400">Social No:</span> <span class="font-mono text-gray-700">${ic ? escapeHtml(ic) : '<span class="italic text-gray-400">Not set</span>'}</span></div>
                                     <div><span class="font-semibold text-gray-400">Phone:</span> <span class="font-mono font-semibold text-gray-800">${escapeHtml(phone)}</span></div>
-                                    <div><span class="font-semibold text-gray-400">IC:</span> <span class="font-mono text-gray-700">${ic ? escapeHtml(ic) : '<span class="italic text-gray-400">Not set</span>'}</span></div>
-                                    <div><span class="font-semibold text-gray-400">PWD:</span> <span class="font-mono text-gray-500">${escapeHtml(pass)}</span></div>
+                                    <div><span class="font-semibold text-gray-400">Password:</span> <span class="font-mono text-gray-500">${escapeHtml(pass)}</span></div>
                                 </div>
-                                ${badgesHtml}
                             </div>
                             ${actionsHtml}
                         </div>
