@@ -1,5 +1,5 @@
 // D:\OPF4896System\service-worker.js
-const CACHE_NAME = 'opf-system-v19';
+const CACHE_NAME = 'opf-system-v20';
 const ASSETS = [
   '.',
   'index.html',
@@ -30,6 +30,7 @@ const ASSETS = [
   'pwa-install.js',
   'public/js/auth.js',
   'public/js/firebase-config.js',
+  'public/js/font-scale.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'https://cdn.tailwindcss.com',

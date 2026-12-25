@@ -8,6 +8,7 @@
     <title>Settings - Multi-Function System</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icons/icon-192.png">
+    <script src="public/js/font-scale.js"></script>
     <style>
         /*! modern-normalize v1.1.0 */*,::after,::before{box-sizing:border-box}html{line-height:1.15;-webkit-text-size-adjust:100%}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif,'Apple Color Emoji','Segoe UI Emoji'}button,input{font-family:inherit;font-size:100%;line-height:1.15;margin:0}button{text-transform:none}[type=button],[type=reset],[type=submit],button{-webkit-appearance:button;appearance:button}button{cursor:pointer}
         body { background-color: #f3f4f6; min-height: 100vh; display: flex; flex-direction: column; }
@@ -23,9 +24,41 @@
         
         .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid #e5e7eb; }
         .setting-row:last-child { border-bottom: none; }
+        .setting-row-stack { flex-direction: column; align-items: stretch; gap: 0.75rem; }
         .setting-info { display: flex; flex-direction: column; flex: 1; padding-right: 1rem; }
         .setting-title { font-weight: 700; color: #1f2937; font-size: 0.79rem; }
         .setting-desc { font-size: 0.69rem; color: #6b7281; margin-top: 0.15rem; }
+
+        /* Font Size 3-Tier Controls & Live Preview */
+        .font-tier-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; width: 100%; }
+        .font-tier-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.65rem 0.5rem; min-height: 52px; border-radius: 0.65rem; border: 2px solid #d1d5db; background-color: #f9fafb; color: #1f2937; font-weight: 700; transition: all 0.15s ease; }
+        .font-tier-btn:hover { background-color: #f3f4f6; border-color: #9ca3af; }
+        .font-tier-btn .tier-main { font-size: 0.88rem; line-height: 1.2; }
+        .font-tier-btn .tier-sub { font-size: 0.72rem; color: #4b5563; margin-top: 0.15rem; }
+        .font-tier-btn.active { background-color: #1d4ed8 !important; border-color: #1e40af !important; color: #ffffff !important; box-shadow: 0 3px 8px rgba(29, 78, 216, 0.28); }
+        .font-tier-btn.active .tier-main,
+        .font-tier-btn.active .tier-sub { color: #ffffff !important; }
+        .font-preview-box { background-color: #f9fafb; border: 1.5px dashed #cbd5e1; border-radius: 0.65rem; padding: 0.75rem 0.9rem; }
+        .font-preview-label { font-size: 0.68rem; font-weight: 700; color: #4b5563; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.25rem; }
+        .font-preview-sample { font-size: 0.9rem; font-weight: 700; color: #111827; line-height: 1.4; }
+        .device-note { font-size: 0.68rem; color: #6b7281; margin-top: 0.35rem; }
+        html[data-high-contrast="true"] .font-preview-box { background-color: #ffffff; border: 2px solid #1f2937; }
+        html[data-high-contrast="true"] .font-preview-label,
+        html[data-high-contrast="true"] .device-note { color: #111827 !important; font-weight: 600; }
+        html[data-high-contrast="true"] .font-preview-sample { color: #000000 !important; font-weight: 800; }
+        html[data-high-contrast="true"] .font-tier-btn:not(.active) { border-color: #1f2937; color: #000000 !important; background-color: #ffffff; }
+        html[data-high-contrast="true"] .font-tier-btn:not(.active) .tier-sub { color: #111827 !important; }
+
+        /* Prevent horizontal cramping when magnified */
+        html[data-font-scale="large"] .setting-row:not(.setting-row-stack),
+        html[data-font-scale="xlarge"] .setting-row:not(.setting-row-stack) {
+            flex-wrap: wrap;
+            gap: 0.65rem;
+        }
+        html[data-font-scale="xlarge"] .text-input-group,
+        html[data-font-scale="xlarge"] .dual-input-group {
+            width: 100%;
+        }
         
         /* Toggle Switch CSS */
         .switch { position: relative; display: inline-block; width: 50px; height: 28px; flex-shrink: 0; }
@@ -34,6 +67,12 @@
         .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
         input:checked + .slider { background-color: #10b981; }
         input:checked + .slider:before { transform: translateX(22px); }
+        html[data-font-scale="large"] .switch,
+        html[data-font-scale="xlarge"] .switch { width: 58px; height: 32px; }
+        html[data-font-scale="large"] .slider:before,
+        html[data-font-scale="xlarge"] .slider:before { height: 24px; width: 24px; }
+        html[data-font-scale="large"] input:checked + .slider:before,
+        html[data-font-scale="xlarge"] input:checked + .slider:before { transform: translateX(26px); }
 
         /* Input Fields CSS */
         .input-group { display: flex; flex-direction: column; width: 100px; }
@@ -82,6 +121,47 @@
 
     <div class="main-container">
         <div id="notification-area" style="margin-bottom: 1rem;"></div>
+
+        <div class="settings-card">
+            <h2 class="text-xl font-bold text-gray-900 tracking-tight card-title">Display &amp; Accessibility 显示与字体设置</h2>
+
+            <div class="setting-row setting-row-stack">
+                <div class="setting-info" style="padding-right: 0;">
+                    <span class="setting-title">Font Size 字体大小</span>
+                    <span class="setting-desc">适合老花眼员工放大界面，设置仅保存在当前设备并即时生效</span>
+                </div>
+                <div class="font-tier-group" id="setting-font-tier-group" role="group" aria-label="Font size selection">
+                    <button type="button" class="font-tier-btn opf-fs-btn" data-scale="normal">
+                        <span class="tier-main">标准</span>
+                        <span class="tier-sub">100%</span>
+                    </button>
+                    <button type="button" class="font-tier-btn opf-fs-btn" data-scale="large">
+                        <span class="tier-main">大字</span>
+                        <span class="tier-sub">120%</span>
+                    </button>
+                    <button type="button" class="font-tier-btn opf-fs-btn" data-scale="xlarge">
+                        <span class="tier-main">特大</span>
+                        <span class="tier-sub">140%</span>
+                    </button>
+                </div>
+                <div class="font-preview-box">
+                    <div class="font-preview-label">实时预览 Live Preview</div>
+                    <div class="font-preview-sample">Broiler 1.8kg — 25 笼 / 45.0 KG</div>
+                    <div class="setting-desc">单号 #DO-1024 · 切换后无需点击底部保存，本设备自动记住</div>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <span class="setting-title">High-Contrast Mode 高对比度增强</span>
+                    <span class="setting-desc">加深灰色辅助字为纯黑、加粗关键数据与边框（开启大字/特大时自动启用）</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-high-contrast">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
 
         <div class="settings-card">
             <h2 class="text-xl font-bold text-gray-900 tracking-tight card-title">Security</h2>
@@ -411,7 +491,51 @@
             }
         });
 
-        document.addEventListener('DOMContentLoaded', loadSettings);
+        // Display & Accessibility Controls (per-device, instant apply)
+        const fontTierButtons = document.querySelectorAll('#setting-font-tier-group .font-tier-btn');
+        const highContrastToggle = document.getElementById('toggle-high-contrast');
+
+        function syncDisplayAccessibilityUI(detail) {
+            if (!window.OPFFontScale) return;
+            const scale = (detail && detail.scale) || OPFFontScale.getScale();
+            const highContrast = detail && typeof detail.highContrast === 'boolean'
+                ? detail.highContrast
+                : OPFFontScale.getHighContrast();
+
+            fontTierButtons.forEach(btn => {
+                const isActive = btn.dataset.scale === scale;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+            if (highContrastToggle) {
+                highContrastToggle.checked = highContrast;
+            }
+        }
+
+        fontTierButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (window.OPFFontScale) {
+                    OPFFontScale.setScale(btn.dataset.scale);
+                }
+            });
+        });
+
+        if (highContrastToggle) {
+            highContrastToggle.addEventListener('change', () => {
+                if (window.OPFFontScale) {
+                    OPFFontScale.setHighContrast(highContrastToggle.checked);
+                }
+            });
+        }
+
+        window.addEventListener('opf-font-scale-change', (e) => {
+            syncDisplayAccessibilityUI(e.detail);
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            syncDisplayAccessibilityUI();
+            loadSettings();
+        });
     </script>
 </body>
 </html>
