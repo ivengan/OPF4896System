@@ -99,81 +99,6 @@
             background-color: #dc2626;
         }
 
-        /* Font Size Switcher Widget */
-        .font-scale-widget {
-            background-color: #111827;
-            border: 1px solid #374151;
-            border-radius: 0.65rem;
-            padding: 0.55rem;
-            margin-bottom: 0.85rem;
-        }
-        .font-scale-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.35rem;
-            margin-bottom: 0.45rem;
-            font-size: 0.75rem;
-            font-weight: 700;
-            color: #d1d5db;
-        }
-        .hc-badge {
-            font-size: 0.65rem;
-            font-weight: 800;
-            padding: 0.1rem 0.4rem;
-            border-radius: 9999px;
-            background-color: #facc15;
-            color: #111827 !important;
-            display: none;
-            white-space: nowrap;
-        }
-        html[data-high-contrast="true"] .hc-badge {
-            display: inline-block;
-        }
-        .font-scale-group {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.35rem;
-        }
-        .opf-fs-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 0.4rem 0.2rem;
-            min-height: 44px;
-            border-radius: 0.45rem;
-            border: 1.5px solid #4b5563;
-            background-color: #374151;
-            color: #f9fafb;
-            font-weight: 700;
-            line-height: 1.15;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .opf-fs-btn:hover {
-            background-color: #4b5563;
-        }
-        .opf-fs-btn .fs-label {
-            font-size: 0.8rem;
-        }
-        .opf-fs-btn .fs-pct {
-            font-size: 0.65rem;
-            opacity: 0.85;
-            margin-top: 0.1rem;
-        }
-        .opf-fs-btn.active {
-            background-color: #facc15;
-            border-color: #fef08a;
-            color: #111827 !important;
-            box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
-        }
-        .opf-fs-btn.active .fs-label,
-        .opf-fs-btn.active .fs-pct {
-            color: #111827 !important;
-            opacity: 1;
-        }
-
         /* Arrange Mode Styles */
         @keyframes shake {
             0% { transform: rotate(-1deg); }
@@ -189,8 +114,7 @@
         .arrange-mode .menu-btn:not(.logout-btn):active {
             cursor: grabbing;
         }
-        .arrange-mode .logout-btn,
-        .arrange-mode .font-scale-widget {
+        .arrange-mode .logout-btn {
             opacity: 0.5;
             pointer-events: none;
         }
@@ -209,29 +133,7 @@
 
     <!-- Sidebar -->
     <div class="sidebar shadow-2xl z-10" id="worker-panel">
-        <h2 id="panel-title" class="text-xl font-bold mb-4 text-center text-blue-400 border-b border-gray-600 pb-3 select-none pointer-events-none transition-colors">Worker Panel</h2>
-
-        <!-- 3-Tier Font Size Switcher (Presbyopia Friendly) -->
-        <div id="font-scale-widget" class="font-scale-widget" aria-label="Font size controls">
-            <div class="font-scale-header">
-                <span>🔍 字体大小</span>
-                <span class="hc-badge" id="hc-status-badge">高对比</span>
-            </div>
-            <div class="font-scale-group" role="group" aria-label="Font magnification">
-                <button type="button" class="opf-fs-btn" data-scale="normal" onclick="setWorkerFontScale('normal')">
-                    <span class="fs-label">标准</span>
-                    <span class="fs-pct">100%</span>
-                </button>
-                <button type="button" class="opf-fs-btn" data-scale="large" onclick="setWorkerFontScale('large')">
-                    <span class="fs-label">大字</span>
-                    <span class="fs-pct">120%</span>
-                </button>
-                <button type="button" class="opf-fs-btn" data-scale="xlarge" onclick="setWorkerFontScale('xlarge')">
-                    <span class="fs-label">特大</span>
-                    <span class="fs-pct">140%</span>
-                </button>
-            </div>
-        </div>
+        <h2 id="panel-title" class="text-xl font-bold mb-6 text-center text-blue-400 border-b border-gray-600 pb-4 select-none pointer-events-none transition-colors">Worker Panel</h2>
         
         <div id="sortable-menu" class="flex flex-col">
             <button id="btn-order" class="menu-btn active" onclick="loadPage('order.html', this)">Order 下订单</button>
@@ -326,27 +228,6 @@
         let isLongPress = false;
         let sortableInstance;
 
-        function updateFontScaleButtons(scale) {
-            const activeScale = scale || (window.OPFFontScale ? OPFFontScale.getScale() : 'normal');
-            document.querySelectorAll('#font-scale-widget .opf-fs-btn').forEach(btn => {
-                const isActive = btn.dataset.scale === activeScale;
-                btn.classList.toggle('active', isActive);
-                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-            });
-        }
-
-        function setWorkerFontScale(scale) {
-            if (arrangeMode) return;
-            if (window.OPFFontScale) {
-                OPFFontScale.setScale(scale);
-            }
-            updateFontScaleButtons(scale);
-        }
-
-        window.addEventListener('opf-font-scale-change', (e) => {
-            updateFontScaleButtons(e.detail && e.detail.scale);
-        });
-
         document.addEventListener('DOMContentLoaded', () => {
             syncExtraPermissions();
             loadOrder();
@@ -354,7 +235,6 @@
             if (window.OPFFontScale) {
                 OPFFontScale.attachIframe(document.getElementById('content-frame'));
             }
-            updateFontScaleButtons();
             
             const sortableMenu = document.getElementById('sortable-menu');
             sortableInstance = new Sortable(sortableMenu, {
@@ -374,7 +254,7 @@
             const workerPanel = document.getElementById('worker-panel');
             
             const startPress = (e) => {
-                if (e.target.closest('.logout-btn') || e.target.closest('#font-scale-widget')) return;
+                if (e.target.closest('.logout-btn')) return;
                 isLongPress = false;
                 
                 if (e.touches && e.touches.length > 0) {
